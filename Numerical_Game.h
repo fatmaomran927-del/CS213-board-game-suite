@@ -2,6 +2,10 @@
 #define NUMERICAL_GAME_H
 
 #include "BoardGame_Framework.h"
+#include <array>
+#include <memory>
+#include <optional>
+#include <vector>
 
 class NumericalBoard : public bgf::Board<int> {
 private:
@@ -25,9 +29,9 @@ class NumericalConsoleUI : public bgf::ConsoleUI<int> {
 public:
     NumericalConsoleUI();
 
-    std::array<std::unique_ptr<bgf::Player<int>>, 2> setup_players() override;
+    std::optional<std::array<std::unique_ptr<bgf::Player<int>>, 2>> setup_players() override;
 
-    bgf::Move<int> get_human_move(const bgf::Player<int>& player) override;
+    std::optional<bgf::Move<int>> get_human_move(const bgf::Player<int>& player) override;
 };
 
 #endif

@@ -2,6 +2,7 @@
 #include <iostream>
 
 using namespace std;
+
 NumericalBoard::NumericalBoard()
     : bgf::Board<int>(3, 3, 0) {
 }
@@ -33,9 +34,7 @@ bool NumericalBoard::update_board(const bgf::Move<int>& move) {
 }
 
 bool NumericalBoard::is_win(const bgf::Player<int>& player) const {
-
     for (int i = 0; i < 3; i++) {
-
         if (board[i][0] != 0 &&
             board[i][1] != 0 &&
             board[i][2] != 0 &&
@@ -73,7 +72,6 @@ bool NumericalBoard::is_draw(const bgf::Player<int>& player) const {
 }
 
 bool NumericalBoard::undo_move(const bgf::Move<int>& move) {
-
     int x = move.get_x();
     int y = move.get_y();
 
@@ -93,22 +91,17 @@ bool NumericalBoard::undo_move(const bgf::Move<int>& move) {
 }
 
 std::vector<bgf::Move<int>> NumericalBoard::get_valid_moves(int symbol) const {
-
     vector<bgf::Move<int>> moves;
 
     bool is_odd_turn = (n_moves % 2 == 0);
 
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
-
             if (board[i][j] == 0) {
-
                 for (int num = 1; num <= 9; num++) {
-
                     if (!used[num] &&
                         ((is_odd_turn && num % 2 == 1) ||
                          (!is_odd_turn && num % 2 == 0))) {
-
                         moves.push_back(
                             bgf::Move<int>(i, j, num)
                         );
@@ -121,14 +114,12 @@ std::vector<bgf::Move<int>> NumericalBoard::get_valid_moves(int symbol) const {
     return moves;
 }
 
-
 NumericalConsoleUI::NumericalConsoleUI()
     : bgf::ConsoleUI<int>(3) {
 }
 
-std::array<std::unique_ptr<bgf::Player<int>>, 2>
+std::optional<std::array<std::unique_ptr<bgf::Player<int>>, 2>>
 NumericalConsoleUI::setup_players() {
-
     string n1 = prompt_player_name("Player 1 (Odd: 1,3,5,7,9)");
     bgf::PlayerType t1 = prompt_player_type("Player 1");
 
@@ -152,9 +143,8 @@ NumericalConsoleUI::setup_players() {
     return players;
 }
 
-bgf::Move<int> NumericalConsoleUI::get_human_move(
+std::optional<bgf::Move<int>> NumericalConsoleUI::get_human_move(
     const bgf::Player<int>& player) {
-
     int x, y, num;
 
     cout << player.get_name()
