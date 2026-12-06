@@ -118,7 +118,7 @@ NumericalConsoleUI::NumericalConsoleUI()
     : bgf::ConsoleUI<int>(3) {
 }
 
-std::optional<std::array<std::unique_ptr<bgf::Player<int>>, 2>>
+std::array<std::shared_ptr<bgf::Player<int>>, 2>
 NumericalConsoleUI::setup_players() {
     string n1 = prompt_player_name("Player 1 (Odd: 1,3,5,7,9)");
     bgf::PlayerType t1 = prompt_player_type("Player 1");
@@ -126,17 +126,17 @@ NumericalConsoleUI::setup_players() {
     string n2 = prompt_player_name("Player 2 (Even: 2,4,6,8)");
     bgf::PlayerType t2 = prompt_player_type("Player 2");
 
-    std::array<std::unique_ptr<bgf::Player<int>>, 2> players;
+    std::array<std::shared_ptr<bgf::Player<int>>, 2> players;
 
     players[0] = (t1 == bgf::PlayerType::RANDOM)
-        ? make_unique<bgf::RandomPlayer<int>>(n1, 1)
-        : make_unique<bgf::Player<int>>(
+        ? make_shared<bgf::RandomPlayer<int>>(n1, 1)
+        : make_shared<bgf::Player<int>>(
             n1, 1, bgf::PlayerType::HUMAN
         );
 
     players[1] = (t2 == bgf::PlayerType::RANDOM)
-        ? make_unique<bgf::RandomPlayer<int>>(n2, 2)
-        : make_unique<bgf::Player<int>>(
+        ? make_shared<bgf::RandomPlayer<int>>(n2, 2)
+        : make_shared<bgf::Player<int>>(
             n2, 2, bgf::PlayerType::HUMAN
         );
 
