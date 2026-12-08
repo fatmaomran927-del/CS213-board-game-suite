@@ -1,70 +1,134 @@
 #include "Game11_Infinity.h"
 #include <iostream>
 
+using namespace std;
 
-Infinity_Board::Infinity_Board() : Board<char>(3, 3) {
-    for (auto& row : board)
-        for (auto& cell : row) cell = ' ';
-}
+InfinityBoard::InfinityBoard()
+    : bgf::Board<char>(3, 3, ' ') {}
 
-bool Infinity_Board::update_board(Move<char>* move) {
-    int x = move->get_x(), y = move->get_y();
-    char sym = move->get_symbol();
+bool InfinityBoard::update_board(const bgf::Move<char>& move) {
+    int x = move.get_x();
+    int y = move.get_y();
+    char sym = move.get_symbol();
 
-    if (x < 0 || x >= 3 || y < 0 || y >= 3 || board[x][y] != ' ')
+    if (!in_bounds(x, y) || board[x][y] != ' ')
+        return false;
+
+    if (sym != 'X' && sym != 'O')
         return false;
 
     board[x][y] = sym;
     n_moves++;
-    moveHistory[sym].push({ x, y });
+    history[sym].push_back({ x, y });
 
-    
-    if (moveHistory[sym].size() > 3) {
-        auto old = moveHistory[sym].front();
+    Record rec{ x, y, sym, false, 0, 0 };
+
+    if (history[sym].size() > 3) {
+        auto old = history[sym].front();
+        history[sym].pop_front();
         board[old.first][old.second] = ' ';
-        moveHistory[sym].pop();
+        rec.removed = true;
+        rec.rx = old.first;
+        rec.ry = old.second;
     }
+
+    records.push_back(rec);
     return true;
 }
 
-bool Infinity_Board::is_win(Player<char>* player) {
-    char s = player->get_symbol();
+bool InfinityBoard::is_win(const bgf::Player<char>& player) const {
+    char s = player.get_symbol();
 
     for (int i = 0; i < 3; i++) {
-        if (board[i][0] == s && board[i][1] == s && board[i][2] == s) return true;
-        if (board[0][i] == s && board[1][i] == s && board[2][i] == s) return true;
+        if (board[i][0] == s && board[i][1] == s && board[i][2] == s)
+            return true;
+
+        if (board[0][i] == s && board[1][i] == s && board[2][i] == s)
+            return true;
     }
-    if (board[0][0] == s && board[1][1] == s && board[2][2] == s) return true;
-    if (board[0][2] == s && board[1][1] == s && board[2][0] == s) return true;
+
+    if (board[0][0] == s && board[1][1] == s && board[2][2] == s)
+        return true;
+
+    if (board[0][2] == s && board[1][1] == s && board[2][0] == s)
+        return true;
+
     return false;
 }
 
-bool Infinity_Board::is_lose(Player<char>*) { return false; }
-bool Infinity_Board::is_draw(Player<char>*) { return false; }  
-bool Infinity_Board::game_is_over(Player<char>* player) { return is_win(player); }
-
-
-Infinity_UI::Infinity_UI() : UI<char>("Infinity Tic-Tac-Toe", 3) {}
-
-Move<char>* Infinity_UI::get_move(Player<char>* player) {
-    int x, y;
-    std::cout << player->get_name() << ", enter row and column (0-2): ";
-    std::cin >> x >> y;
-    return new Move<char>(x, y, player->get_symbol());
+bool InfinityBoard::is_draw(const bgf::Player<char>&) const {
+    return false;    
 }
 
+bool InfinityBoard::undo_move(const bgf::Move<char>&) {
+    if (records.empty())
+        return false;
 
-void runInfinityGame() {
-    Infinity_Board* board = new Infinity_Board();
-    Infinity_UI* ui = new Infinity_UI();
+    Record rec = records.back();
+    records.pop_back();
 
-    Player<char>** players = ui->setup_players();
-    GameManager<char> game(board, players, ui);
-    game.run();
+    board[rec.x][rec.y] = ' ';
+    history[rec.symbol].pop_back();
+    n_moves--;
 
-    delete board;
-    delete ui;
-    delete players[0];
-    delete players[1];
-    delete[] players;
+    if (rec.removed) {
+        board[rec.rx][rec.ry] = rec.symbol;
+        history[rec.symbol].push_front({ rec.rx, rec.ry });
+    }
+
+    return true;
+}
+
+std::vector<bgf::Move<char>> InfinityBoard::get_valid_moves(char symbol) const {
+    vector<bgf::Move<char>> moves;
+
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            if (board[i][j] == ' ') {
+                moves.push_back(bgf::Move<char>(i, j, symbol));
+            }
+        }
+    }
+
+    return moves;
+}
+
+InfinityConsoleUI::InfinityConsoleUI()
+    : bgf::ConsoleUI<char>(3) {}
+
+std::array<std::shared_ptr<bgf::Player<char>>, 2>
+InfinityConsoleUI::setup_players() {
+    string n1 = prompt_player_name("Player 1 (X)");
+    bgf::PlayerType t1 = prompt_player_type("Player 1");
+
+    string n2 = prompt_player_name("Player 2 (O)");
+    bgf::PlayerType t2 = prompt_player_type("Player 2");
+
+    std::array<std::shared_ptr<bgf::Player<char>>, 2> players;
+
+    players[0] = (t1 == bgf::PlayerType::RANDOM)
+        ? make_shared<bgf::RandomPlayer<char>>(n1, 'X')
+        : make_shared<bgf::Player<char>>(
+            n1, 'X', bgf::PlayerType::HUMAN
+        );
+
+    players[1] = (t2 == bgf::PlayerType::RANDOM)
+        ? make_shared<bgf::RandomPlayer<char>>(n2, 'O')
+        : make_shared<bgf::Player<char>>(
+            n2, 'O', bgf::PlayerType::HUMAN
+        );
+
+    return players;
+}
+
+std::optional<bgf::Move<char>> InfinityConsoleUI::get_human_move(
+    const bgf::Player<char>& player) {
+    int x, y;
+
+    cout << player.get_name()
+        << ", enter row (0-2) and col (0-2): ";
+
+    cin >> x >> y;
+
+    return bgf::Move<char>(x, y, player.get_symbol());
 }
