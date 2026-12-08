@@ -1,70 +1,50 @@
-#include "Game11_Infinity.h"
-#include <iostream>
+#ifndef GAME11_INFINITY_H
+#define GAME11_INFINITY_H
 
+#include "BoardGame_Framework.h"
+#include <array>
+#include <deque>
+#include <map>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 
-Infinity_Board::Infinity_Board() : Board<char>(3, 3) {
-    for (auto& row : board)
-        for (auto& cell : row) cell = ' ';
-}
-
-bool Infinity_Board::update_board(Move<char>* move) {
-    int x = move->get_x(), y = move->get_y();
-    char sym = move->get_symbol();
-
-    if (x < 0 || x >= 3 || y < 0 || y >= 3 || board[x][y] != ' ')
-        return false;
-
-    board[x][y] = sym;
-    n_moves++;
-    moveHistory[sym].push({ x, y });
+class InfinityBoard : public bgf::Board<char> {
+private:
+   
+    std::map<char, std::deque<std::pair<int, int>>> history;
 
     
-    if (moveHistory[sym].size() > 3) {
-        auto old = moveHistory[sym].front();
-        board[old.first][old.second] = ' ';
-        moveHistory[sym].pop();
-    }
-    return true;
-}
+    struct Record {
+        int x, y;
+        char symbol;
+        bool removed;
+        int rx, ry;
+    };
+    std::vector<Record> records;
 
-bool Infinity_Board::is_win(Player<char>* player) {
-    char s = player->get_symbol();
+public:
+    InfinityBoard();
 
-    for (int i = 0; i < 3; i++) {
-        if (board[i][0] == s && board[i][1] == s && board[i][2] == s) return true;
-        if (board[0][i] == s && board[1][i] == s && board[2][i] == s) return true;
-    }
-    if (board[0][0] == s && board[1][1] == s && board[2][2] == s) return true;
-    if (board[0][2] == s && board[1][1] == s && board[2][0] == s) return true;
-    return false;
-}
+    bool update_board(const bgf::Move<char>& move) override;
 
-bool Infinity_Board::is_lose(Player<char>*) { return false; }
-bool Infinity_Board::is_draw(Player<char>*) { return false; }  
-bool Infinity_Board::game_is_over(Player<char>* player) { return is_win(player); }
+    bool is_win(const bgf::Player<char>& player) const override;
 
+    bool is_draw(const bgf::Player<char>& player) const override;
 
-Infinity_UI::Infinity_UI() : UI<char>("Infinity Tic-Tac-Toe", 3) {}
+    bool undo_move(const bgf::Move<char>& move) override;
 
-Move<char>* Infinity_UI::get_move(Player<char>* player) {
-    int x, y;
-    std::cout << player->get_name() << ", enter row and column (0-2): ";
-    std::cin >> x >> y;
-    return new Move<char>(x, y, player->get_symbol());
-}
+    std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+};
 
+class InfinityConsoleUI : public bgf::ConsoleUI<char> {
+public:
+    InfinityConsoleUI();
 
-void runInfinityGame() {
-    Infinity_Board* board = new Infinity_Board();
-    Infinity_UI* ui = new Infinity_UI();
+    std::array<std::shared_ptr<bgf::Player<char>>, 2> setup_players() override;
 
-    Player<char>** players = ui->setup_players();
-    GameManager<char> game(board, players, ui);
-    game.run();
+    std::optional<bgf::Move<char>> get_human_move(const bgf::Player<char>& player) override;
+};
 
-    delete board;
-    delete ui;
-    delete players[0];
-    delete players[1];
-    delete[] players;
-}
+#endif
