@@ -28,6 +28,11 @@ public:
     bool undo_move(const bgf::Move<char>& move) override;
 
     std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override;
+
+    std::unique_ptr<bgf::Board<char>> clone() const override;
+
+   
+    static int evaluate(const bgf::Board<char>& board, char symbol);
 };
 
 class FourInARowConsoleUI : public bgf::ConsoleUI<char> {
@@ -39,5 +44,6 @@ public:
     std::optional<bgf::Move<char>> get_human_move(const bgf::Player<char>& player) override;
 };
 
-#endif
+void play_four_in_a_row_game();
 
+#endif
