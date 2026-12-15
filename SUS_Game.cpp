@@ -1,5 +1,8 @@
+#include "BoardGame_Framework.h"
 #include "SUS_Game.h"
+#include "smart_ai.h"
 #include <iostream>
+#include <limits>
 
 using namespace std;
 
@@ -12,7 +15,6 @@ static const int LINES[8][3][2] = {
 SUSBoard::SUSBoard()
     : bgf::Board<char>(3, 3, ' ') {}
 
- 
 int SUSBoard::player_index(const bgf::Player<char>& player) {
     return (player.get_symbol() == 'U') ? 1 : 0;
 }
@@ -66,6 +68,14 @@ bool SUSBoard::is_win(const bgf::Player<char>& player) const {
     return scores[me] > scores[1 - me];
 }
 
+bool SUSBoard::is_lose(const bgf::Player<char>& player) const {
+    if (n_moves < 9)
+        return false;
+
+    int me = player_index(player);
+    return scores[me] < scores[1 - me];
+}
+
 bool SUSBoard::is_draw(const bgf::Player<char>&) const {
     return n_moves == 9 && scores[0] == scores[1];
 }
@@ -83,7 +93,7 @@ bool SUSBoard::undo_move(const bgf::Move<char>&) {
 
     return true;
 }
- 
+
 std::vector<bgf::Move<char>> SUSBoard::get_valid_moves(char) const {
     vector<bgf::Move<char>> moves;
     char letter = (n_moves % 2 == 0) ? 'S' : 'U';
@@ -99,46 +109,76 @@ std::vector<bgf::Move<char>> SUSBoard::get_valid_moves(char) const {
     return moves;
 }
 
+std::unique_ptr<bgf::Board<char>> SUSBoard::clone() const {
+    return std::make_unique<SUSBoard>(*this);
+}
+
+int SUSBoard::evaluate(const bgf::Board<char>& board, char symbol) {
+    const SUSBoard* b = dynamic_cast<const SUSBoard*>(&board);
+    if (!b)
+        return 0;
+
+    int me = (symbol == 'U') ? 1 : 0;
+    return (b->scores[me] - b->scores[1 - me]) * 10;
+}
+
 SUSConsoleUI::SUSConsoleUI()
     : bgf::ConsoleUI<char>(3) {}
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2>
 SUSConsoleUI::setup_players() {
-    string n1 = prompt_player_name("Player 1 (S)");
-    bgf::PlayerType t1 = prompt_player_type("Player 1");
+    auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>>
+        {
+            std::string name = prompt_player_name(label);
+            bgf::PlayerType type = prompt_player_type(label);
+            char opponent = (symbol == 'S') ? 'U' : 'S';
 
-    string n2 = prompt_player_name("Player 2 (U)");
-    bgf::PlayerType t2 = prompt_player_type("Player 2");
+            switch (type)
+            {
+            case bgf::PlayerType::RANDOM:
+                return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
 
-    std::array<std::shared_ptr<bgf::Player<char>>, 2> players;
+            case bgf::PlayerType::AI:
+              
+                return std::make_shared<smart_ai<char>>(name, symbol, opponent, 9, &SUSBoard::evaluate);
 
-    players[0] = (t1 == bgf::PlayerType::RANDOM)
-        ? make_shared<bgf::RandomPlayer<char>>(n1, 'S')
-        : make_shared<bgf::Player<char>>(
-            n1, 'S', bgf::PlayerType::HUMAN
-        );
+            case bgf::PlayerType::HUMAN:
 
-    players[1] = (t2 == bgf::PlayerType::RANDOM)
-        ? make_shared<bgf::RandomPlayer<char>>(n2, 'U')
-        : make_shared<bgf::Player<char>>(
-            n2, 'U', bgf::PlayerType::HUMAN
-        );
+            default:
+                return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+            }
+        };
 
-    return players;
+    return { create_player("Player 1 (S)", 'S'), create_player("Player 2 (U)", 'U') };
 }
 
 std::optional<bgf::Move<char>> SUSConsoleUI::get_human_move(
     const bgf::Player<char>& player) {
     int x, y;
 
-    cout << player.get_name() << " (" << player.get_symbol()
-        << "), enter row (0-2) and col (0-2): ";
-
-    if (!(cin >> x >> y)) {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        return std::nullopt; 
+    std::cout << '\n' << player.get_name() << " (" << player.get_symbol()
+        << "), enter row and column (0-2): ";
+    while (!(std::cin >> x >> y) || x < 0 || x > 2 || y < 0 || y > 2)
+    {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "invalid input. please enter two numbers between 0 and 2: ";
     }
 
     return bgf::Move<char>(x, y, player.get_symbol());
+}
+
+void play_sus_game()
+{
+    std::cout << "\n=== SUS ===\n"
+        << "Player 1 plays S and Player 2 plays U. Each S-U-S sequence you create scores a point.\n"
+        << "The game ends when the board is full and the player with the most points wins\n";
+
+    auto ui = std::make_shared<SUSConsoleUI>();
+    auto board = std::make_shared<SUSBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+
+    game.run();
 }
