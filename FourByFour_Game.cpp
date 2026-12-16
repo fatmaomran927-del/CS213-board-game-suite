@@ -2,9 +2,6 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
-
-// ==================== FourByFourBoard ====================
-
 FourByFourBoard::FourByFourBoard()
     : bgf::Board<char>(4, 4, BLANK) {
     board[0][0] = 'O'; board[0][1] = 'X'; board[0][2] = 'O'; board[0][3] = 'X';
@@ -96,8 +93,6 @@ std::vector<bgf::Move<char>> FourByFourBoard::get_valid_moves(char symbol) const
     }
     return moves;
 }
-
-// ==================== FourByFourConsoleUI ====================
 
 FourByFourConsoleUI::FourByFourConsoleUI()
     : bgf::ConsoleUI<char>(3) {
