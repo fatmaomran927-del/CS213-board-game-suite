@@ -1,5 +1,5 @@
 #include "BoardGame_Framework.h"
-#include "FourInARow_Game.h"
+#include "Fourinarow_Game.h"
 #include "smart_ai.h"
 #include <iostream>
 #include <limits>
@@ -29,7 +29,7 @@ bool FourInARowBoard::update_board(const bgf::Move<char>& move) {
 
     int row = landing_row(col);
     if (row < 0)
-        return false;   l
+        return false;
 
     board[row][col] = sym;
     n_moves++;
