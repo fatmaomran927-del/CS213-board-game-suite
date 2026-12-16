@@ -2,6 +2,25 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+
+namespace {
+int four_by_four_evaluate(const bgf::Board<char>& board, char ai_sym) {
+    const auto* f_board = dynamic_cast<const FourByFourBoard*>(&board);
+    if (!f_board) {
+        return 0;
+    }
+
+    char opp_sym = (ai_sym == 'X') ? 'O' : 'X';
+    int score = 0;
+
+    auto valid_ai = f_board->get_valid_moves(ai_sym).size();
+    auto valid_opp = f_board->get_valid_moves(opp_sym).size();
+    score += static_cast<int>(valid_ai) * 10 - static_cast<int>(valid_opp) * 10;
+
+    return score;
+}
+}
+
 FourByFourBoard::FourByFourBoard()
     : bgf::Board<char>(4, 4, BLANK) {
     board[0][0] = 'O'; board[0][1] = 'X'; board[0][2] = 'O'; board[0][3] = 'X';
@@ -73,6 +92,10 @@ bool FourByFourBoard::is_draw(const bgf::Player<char>& player) const {
     return !is_win(player) && get_valid_moves('X').empty() && get_valid_moves('O').empty();
 }
 
+std::unique_ptr<bgf::Board<char>> FourByFourBoard::clone() const {
+    return std::make_unique<FourByFourBoard>(*this);
+}
+
 std::vector<bgf::Move<char>> FourByFourBoard::get_valid_moves(char symbol) const {
     std::vector<bgf::Move<char>> moves;
     const int dr[4] = {-1, 1, 0, 0};
@@ -102,11 +125,17 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> FourByFourConsoleUI::setup_pla
     auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>> {
         std::string name = prompt_player_name(label);
         bgf::PlayerType type = prompt_player_type(label);
+        char opp = (symbol == 'X') ? 'O' : 'X';
 
-        if (type == bgf::PlayerType::RANDOM) {
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<smart_ai<char>>(name, symbol, opp, 5, four_by_four_evaluate);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
-        return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
     };
 
     return {
@@ -129,4 +158,16 @@ std::optional<bgf::Move<char>> FourByFourConsoleUI::get_human_move(const bgf::Pl
     }
 
     return bgf::Move<char>(to_x, to_y, player.get_symbol(), from_x, from_y);
+}
+
+void play_four_by_four_game() {
+    std::cout << "\n=== 4x4 Tic-Tac-Toe ===\n"
+              << "4x4 grid: slide a token orthogonally to an adjacent blank cell to align three.\n";
+
+    auto ui = std::make_shared<FourByFourConsoleUI>();
+    auto board = std::make_shared<FourByFourBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
 }
