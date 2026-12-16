@@ -3,6 +3,24 @@
 #include <iostream>
 #include <limits>
 
+namespace {
+int diamond_evaluate(const bgf::Board<char>& board, char ai_sym) {
+    const auto* d_board = dynamic_cast<const DiamondBoard*>(&board);
+    if (!d_board) {
+        return 0;
+    }
+
+    char opp_sym = (ai_sym == 'X') ? 'O' : 'X';
+    int score = 0;
+
+    auto valid_ai = d_board->get_valid_moves(ai_sym).size();
+    auto valid_opp = d_board->get_valid_moves(opp_sym).size();
+    score += static_cast<int>(valid_ai) * 10 - static_cast<int>(valid_opp) * 10;
+
+    return score;
+}
+}
+
 DiamondBoard::DiamondBoard(char blank, char blocked)
     : bgf::Board<char>(5, 5, blank), blank_symbol(blank), blocked_symbol(blocked) {
     for (int r = 0; r < rows; ++r) {
@@ -153,28 +171,23 @@ std::vector<bgf::Move<char>> DiamondBoard::get_valid_moves(char symbol) const {
 DiamondConsoleUI::DiamondConsoleUI() : bgf::ConsoleUI<char>(5) {}
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> DiamondConsoleUI::setup_players() {
-    std::string name1 = prompt_player_name("Player 1 (X)");
-    bgf::PlayerType type1 = prompt_player_type("Player 1 (X)");
+    auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>> {
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
+        char opp = (symbol == 'X') ? 'O' : 'X';
 
-    std::string name2 = prompt_player_name("Player 2 (O)");
-    bgf::PlayerType type2 = prompt_player_type("Player 2 (O)");
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
+            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<smart_ai<char>>(name, symbol, opp, 5, diamond_evaluate);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+        }
+    };
 
-    std::shared_ptr<bgf::Player<char>> p1;
-    std::shared_ptr<bgf::Player<char>> p2;
-
-    if (type1 == bgf::PlayerType::RANDOM) {
-        p1 = std::make_shared<bgf::RandomPlayer<char>>(name1, 'X');
-    } else {
-        p1 = std::make_shared<bgf::Player<char>>(name1, 'X', type1);
-    }
-
-    if (type2 == bgf::PlayerType::RANDOM) {
-        p2 = std::make_shared<bgf::RandomPlayer<char>>(name2, 'O');
-    } else {
-        p2 = std::make_shared<bgf::Player<char>>(name2, 'O', type2);
-    }
-
-    return {p1, p2};
+    return {create_player("Player 1 (X)", 'X'), create_player("Player 2 (O)", 'O')};
 }
 
 std::optional<bgf::Move<char>> DiamondConsoleUI::get_human_move(const bgf::Player<char>& player) {
@@ -188,4 +201,16 @@ std::optional<bgf::Move<char>> DiamondConsoleUI::get_human_move(const bgf::Playe
         return std::nullopt;
     }
     return bgf::Move<char>(r, c, player.get_symbol());
+}
+
+void play_diamond_game() {
+    std::cout << "\n=== Diamond Tic-Tac-Toe ===\n"
+              << "5x5 diamond grid: complete a line of 3 and a line of 4 in different directions.\n";
+
+    auto ui = std::make_shared<DiamondConsoleUI>();
+    auto board = std::make_shared<DiamondBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
 }
