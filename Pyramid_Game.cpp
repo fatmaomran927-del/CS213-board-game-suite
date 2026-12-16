@@ -2,6 +2,23 @@
 #include <iostream>
 #include <limits>
 
+namespace {
+int pyramid_evaluate(const bgf::Board<char>& board, char ai_sym) {
+    const auto* p_board = dynamic_cast<const PyramidBoard*>(&board);
+    if (!p_board) {
+        return 0;
+    }
+
+    char opp_sym = (ai_sym == 'X') ? 'O' : 'X';
+    int score = 0;
+
+    auto valid_ai = p_board->get_valid_moves(ai_sym).size();
+    auto valid_opp = p_board->get_valid_moves(opp_sym).size();
+    score += static_cast<int>(valid_ai) * 5 - static_cast<int>(valid_opp) * 5;
+
+    return score;
+}
+}
 
 PyramidBoard::PyramidBoard()
     : bgf::Board<char>(3, 5, BLOCKED) {
@@ -59,6 +76,10 @@ bool PyramidBoard::is_draw(const bgf::Player<char>& player) const {
     return n_moves == 9 && !is_win(player);
 }
 
+std::unique_ptr<bgf::Board<char>> PyramidBoard::clone() const {
+    return std::make_unique<PyramidBoard>(*this);
+}
+
 std::vector<bgf::Move<char>> PyramidBoard::get_valid_moves(char symbol) const {
     std::vector<bgf::Move<char>> moves;
     for (int r = 0; r < rows; ++r) {
@@ -79,11 +100,17 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> PyramidConsoleUI::setup_player
     auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>> {
         std::string name = prompt_player_name(label);
         bgf::PlayerType type = prompt_player_type(label);
+        char opp = (symbol == 'X') ? 'O' : 'X';
 
-        if (type == bgf::PlayerType::RANDOM) {
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<smart_ai<char>>(name, symbol, opp, 7, pyramid_evaluate);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
-        return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
     };
 
     return {
@@ -104,4 +131,16 @@ std::optional<bgf::Move<char>> PyramidConsoleUI::get_human_move(const bgf::Playe
     }
 
     return bgf::Move<char>(x, y, player.get_symbol());
+}
+
+void play_pyramid_game() {
+    std::cout << "\n=== Pyramid Tic-Tac-Toe ===\n"
+              << "3x5 pyramid grid: align three symbols in a row, column, or diagonal.\n";
+
+    auto ui = std::make_shared<PyramidConsoleUI>();
+    auto board = std::make_shared<PyramidBoard>();
+    auto players = ui->setup_players();
+
+    bgf::GameEngine<char> game(board, players, ui);
+    game.run();
 }
