@@ -2,7 +2,6 @@
 #include <iostream>
 #include <limits>
 
-// ==================== PyramidBoard ====================
 
 PyramidBoard::PyramidBoard()
     : bgf::Board<char>(3, 5, BLOCKED) {
@@ -71,8 +70,6 @@ std::vector<bgf::Move<char>> PyramidBoard::get_valid_moves(char symbol) const {
     }
     return moves;
 }
-
-// ==================== PyramidConsoleUI ====================
 
 PyramidConsoleUI::PyramidConsoleUI()
     : bgf::ConsoleUI<char>(3) {
