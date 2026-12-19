@@ -1,4 +1,3 @@
-#pragma once
 #include "BoardGame_Framework.h"
 #include "smart_ai.h"
 #include <array>
