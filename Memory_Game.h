@@ -1,4 +1,3 @@
-#pragma once
 #include "BoardGame_Framework.h"
 #include <memory>
 #include <vector>
@@ -34,4 +33,4 @@ public:
 	std::optional<bgf::Move<char>> get_human_move(const bgf::Player<char>& player) override;
 };
 
-void play_memory_game();
+void play_memory_game();
